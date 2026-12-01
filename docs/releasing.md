@@ -186,7 +186,8 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if git rev-parse "v$VERSION" >/dev/null 2>&1; then echo "tagged=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.version.outputs.tagged != 'true'
-        uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with: { owner: ${{ vars.RUBYGEMS_OWNER_ID }} }
       - if: steps.version.outputs.tagged != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,4 +200,4 @@ jobs:
 ```
 {% endraw %}
 
-The job uses RubyGems [trusted publishing](https://guides.rubygems.org/trusted-publishing/), so no API key is stored in GitHub. Add a trusted publisher for the repository, `publish.yml` and the `release` environment on rubygems.org first. `gh release create` also creates the tag. RubyGems writes a pre-release such as `1.1.0-rc.1` as `1.1.0.pre.rc.1`, so the workflow pushes the built file by glob.
+The job uses RubyGems [trusted publishing](https://guides.rubygems.org/trusted-publishing/), so no API key is stored in GitHub. Add a trusted publisher for the repository, `publish.yml` and the `release` environment on rubygems.org first. For a gem that is not on RubyGems yet, RubyGems also needs the ID of the account that will own it: copy it from your Pending Trusted Publishers page into the repository variable `RUBYGEMS_OWNER_ID`. `gh release create` also creates the tag. RubyGems writes a pre-release such as `1.1.0-rc.1` as `1.1.0.pre.rc.1`, so the workflow pushes the built file by glob.
