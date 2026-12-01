@@ -280,6 +280,37 @@ class ReleaserIntegrationTest < Minitest::Test
     assert File.exist?(File.join(root, "changelog/unreleased/add-search.yml"))
   end
 
+  def test_a_version_file_that_cannot_be_written_leaves_everything_untouched
+    root = project(VERSIONED, VERSION_FILE => "#{version_rb('1.0.0')}# VERSION = \"1.0.0\"\n")
+    add_release(root, "1.0.0")
+    add_entry(root, "add-search", "title" => "Add search", "kind" => "added")
+
+    error = assert_raises(Shipnotes::Error) { release(root) }
+
+    assert_includes error.message, "must match its pattern exactly once (found 2)"
+    refute File.exist?(File.join(root, "changelog/releases/1.1.0.yml"))
+    assert File.exist?(File.join(root, "changelog/unreleased/add-search.yml"))
+  end
+
+  def test_a_release_may_not_be_dated_before_the_last_release
+    root = project({})
+    add_release(root, "1.0.0", date: "2026-11-20")
+    add_entry(root, "add-search", "title" => "Add search", "kind" => "added")
+
+    error = assert_raises(Shipnotes::Releaser::Error) { release(root, date: "2026-11-01") }
+
+    assert_equal "release date 2026-11-01 is before the last release (1.0.0, 2026-11-20)", error.message
+    assert_equal "1.1.0", release(root, date: "2026-11-20").version
+  end
+
+  def test_a_breaking_entry_after_a_minor_pre_release_bumps_major
+    root = project({})
+    add_release(root, "1.1.0-rc.1")
+    add_entry(root, "drop-v1", "title" => "Drop v1", "kind" => "removed")
+
+    assert_equal "2.0.0", release(root).version
+  end
+
   private
 
     def project(config, files = {})

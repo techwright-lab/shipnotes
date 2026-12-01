@@ -46,4 +46,11 @@ class DiffersTest < Minitest::Test
 
     assert_equal "differ Comparable must respond to call(base, head, options)", error.message
   end
+  def test_a_require_file_that_fails_to_load_is_named
+    error = assert_raises(Shipnotes::Error) { Shipnotes::Differs.resolve("Missing", config("require" => [ "missing.rb" ])) }
+    assert_includes error.message, "could not load missing.rb from `require`: LoadError"
+    write(@root, "broken.rb", "UndefinedConstantInShipnotesTest\n")
+    error = assert_raises(Shipnotes::Error) { Shipnotes::Differs.resolve("Broken", config("require" => [ "broken.rb" ])) }
+    assert_includes error.message, "could not load broken.rb from `require`: NameError"
+  end
 end

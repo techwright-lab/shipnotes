@@ -44,6 +44,8 @@ module Shipnotes
       return nil if entries.empty?
 
       date = parse_date(date)
+      last = @repository.releases.last
+      raise Error, "release date #{date.iso8601} is before the last release (#{last.id}, #{last.date})" if last && date.iso8601 < last.date
       current = self.class.current_version(@config, @repository, versions)
       check_targets(current)
       final = final_version(current, entries, version)
@@ -100,10 +102,10 @@ module Shipnotes
       end
 
       def write(release, path, final, current)
+        @targets.write(@config.root, final) if final && final != current
         full = File.join(@config.root, path)
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, YamlFile.dump(release.to_h))
-        @targets.write(@config.root, final) if final && final != current
         release.entries.each { |entry| File.delete(File.join(@config.root, entry_path(entry))) }
         Renderer.new(@config).write
       end

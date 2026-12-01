@@ -1,134 +1,90 @@
-name: Publish Gem
+name: Publish
 
 on:
   workflow_run:
-    workflows: ["CI"]
-    types:
-      - completed
-    branches: [ main ]
-  workflow_dispatch:
+    workflows: [CI, Docs]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.repository }}-shipnotes-gem
+  group: shipnotes-release
   cancel-in-progress: false
 
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    environment: release
+  check:
     if: >-
-      ${{ github.repository == 'techwright-lab/shipnotes' && (
-        (github.event_name == 'workflow_run' &&
-         github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' &&
-         github.event.workflow_run.head_branch == 'main' &&
-         github.event.workflow_run.head_repository.full_name == github.repository) ||
-        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-      ) }}
+      github.repository == 'techwright-lab/shipnotes' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-      id-token: write
-    
+      actions: read
+      contents: read
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      release: ${{ steps.release.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0'
+          ruby-version: "4.0"
           bundler-cache: false
-      
-      - name: Configure Git
+      - name: Check for an unreleased version with passing checks
+        id: release
+        run: ruby bin/release-check verify
+
+  publish:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: false
+      - name: Verify release eligibility
+        id: release
+        run: ruby bin/release-check verify
+      - name: Build and compare the release artifact
+        id: artifact
+        if: steps.release.outputs.release == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.release.outputs.source_date_epoch }}
+        run: ruby bin/release-check artifact
+      - name: Configure RubyGems trusted publishing
+        if: steps.artifact.outputs.should_publish == 'true'
+        uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
+      - name: Publish to RubyGems
+        if: steps.artifact.outputs.should_publish == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: gem push "shipnotes-${RELEASE_VERSION}.gem" --host https://rubygems.org
+      - name: Tag and publish the GitHub release notes
+        if: steps.release.outputs.release == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-      
-      - name: Build gem
-        id: version_check
-        run: |
-          set -euo pipefail
-          CURRENT_VERSION=$(ruby -r ./lib/shipnotes/version.rb -e "puts Shipnotes::VERSION")
-          echo "current_version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
-          gem build shipnotes.gemspec
-
-          # A rerun is a no-op only when RubyGems has this exact artifact.
-          if gem search -r shipnotes --exact --version "$CURRENT_VERSION" | grep -q "shipnotes"; then
-            TMP_DIR=$(mktemp -d)
-            trap 'rm -rf "$TMP_DIR"' EXIT
-            (
-              cd "$TMP_DIR"
-              gem fetch shipnotes \
-                --version "$CURRENT_VERSION" \
-                --clear-sources \
-                --source https://rubygems.org
-            )
-
-            if cmp -s \
-              "shipnotes-${CURRENT_VERSION}.gem" \
-              "$TMP_DIR/shipnotes-${CURRENT_VERSION}.gem"; then
-              echo "should_publish=false" >> $GITHUB_OUTPUT
-              echo "Version $CURRENT_VERSION is already published with identical contents; skipping push"
-            else
-              echo "::error::Version $CURRENT_VERSION already exists on RubyGems with different contents. Bump the gem version before publishing."
-              exit 1
-            fi
-          else
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-            echo "Version $CURRENT_VERSION is new"
-          fi
-      
-      - name: Configure RubyGems trusted publishing
-        if: steps.version_check.outputs.should_publish == 'true'
-        uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
-
-      - name: Publish to RubyGems
-        if: steps.version_check.outputs.should_publish == 'true'
-        run: |
-          gem push shipnotes-${{ steps.version_check.outputs.current_version }}.gem --host https://rubygems.org
-      
-      - name: Create Git tag
-        run: |
-          TAG="v${{ steps.version_check.outputs.current_version }}"
-          
-          # Check if tag already exists
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists, skipping tag creation"
-          else
-            git tag -a "$TAG" -m "Release $TAG"
-            git push origin "$TAG"
-            echo "Created and pushed tag $TAG"
-          fi
-      
-      - name: Check release eligibility
-        id: release_check
-        run: |
-          TAG="v${{ steps.version_check.outputs.current_version }}"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "tag_exists=true" >> $GITHUB_OUTPUT
-          else
-            echo "tag_exists=false" >> $GITHUB_OUTPUT
-          fi
-      
-      - name: Generate release notes
-        if: steps.release_check.outputs.tag_exists == 'true'
-        run: |
-          ruby exe/shipnotes notes "${{ steps.version_check.outputs.current_version }}" > "$RUNNER_TEMP/release_notes.md"
-
-      - name: Create GitHub Release
-        if: steps.release_check.outputs.tag_exists == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="v${{ steps.version_check.outputs.current_version }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "GitHub Release $TAG already exists, skipping"
-          else
-            gh release create "$TAG" \
-              --title "${{ github.event.repository.name }} ${TAG}" \
-              --notes-file "$RUNNER_TEMP/release_notes.md" \
-              --verify-tag
-            echo "Created GitHub Release $TAG"
-          fi
+          ruby bin/release-check finish

@@ -10,8 +10,8 @@ module Shipnotes
       module_function
 
       def call(base, head, _options = {})
-        base_tools = index(JSON.parse(base))
-        head_tools = index(JSON.parse(head))
+        base_tools = index(parse(base, "base"))
+        head_tools = index(parse(head, "head"))
         findings = []
         (base_tools.keys - head_tools.keys).each { |name| findings << finding(name, true, "tool removed") }
         (head_tools.keys - base_tools.keys).each { |name| findings << finding(name, false, "tool added") }
@@ -19,11 +19,21 @@ module Shipnotes
         findings.sort_by { |item| [ item.breaking ? 0 : 1, item.subject, item.message ] }
       end
 
+      def parse(text, side)
+        JSON.parse(text)
+      rescue JSON::ParserError => error
+        raise Error, "the #{side} MCP tool catalog is not valid JSON: #{error.message}"
+      end
+
       def index(catalog)
         tools = catalog.is_a?(Hash) ? catalog.fetch("tools", []) : catalog
         raise Error, "an MCP tool catalog must be a list of tools or {\"tools\": [...]}" unless tools.is_a?(Array)
 
-        tools.to_h { |tool| [ tool.fetch("name"), tool ] }
+        tools.to_h do |tool|
+          raise Error, "every MCP tool needs a name: #{tool.inspect[0, 80]}" unless tool.is_a?(Hash) && tool["name"].is_a?(String)
+
+          [ tool["name"], tool ]
+        end
       end
 
       def tool_findings(name, old, new)

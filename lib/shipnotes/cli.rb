@@ -120,7 +120,8 @@ module Shipnotes
           parse("new [--FIELD VALUE ...] [--slug SLUG]") do |parser|
             # Field flags come from the config, so the config is read first.
             root_index = @argv.index("--root")
-            @root = File.expand_path(@argv[root_index + 1], @cwd) if root_index && @argv[root_index + 1]
+            root_value = root_index ? @argv[root_index + 1] : @argv.find { |arg| arg.start_with?("--root=") }&.delete_prefix("--root=")
+            @root = File.expand_path(root_value, @cwd) if root_value
             config.fields.each_value do |field|
               flag = "--#{field.name.tr('_', '-')} VALUE"
               parser.on(flag, field.description || "Set #{field.name}") { |value| values[field.name] = value }

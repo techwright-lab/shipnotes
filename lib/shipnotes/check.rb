@@ -198,6 +198,7 @@ module Shipnotes
       def contract_findings(surface)
         base_text = @diff.base_source.read(surface.contract.file)
         head_text = @diff.head_source.read(surface.contract.file)
+        return [ contract_removed(surface) ] if base_text && head_text.nil?
         return [] unless base_text && head_text && base_text != head_text
 
         findings = Differs.resolve(surface.contract.differ, @config).call(base_text, head_text, { oasdiff: @oasdiff })
@@ -206,6 +207,12 @@ module Shipnotes
       rescue Differs::Skipped => error
         @notes << "#{surface.key}: breaking-change diff skipped: #{error.message}"
         []
+      end
+
+      def contract_removed(surface)
+        finding = Finding.new(subject: surface.contract.file, breaking: true, internal: false, message: "contract file removed")
+        @notes << "#{surface.key}: #{finding}"
+        finding
       end
   end
 end

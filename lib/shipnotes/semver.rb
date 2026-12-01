@@ -19,16 +19,16 @@ module Shipnotes
 
     def self.valid?(value) = value.to_s.match?(PATTERN)
 
-    # A pre-release already stands for the release it precedes, so any bump
-    # from 2.0.0-rc.1 lands on 2.0.0.
+    # A pre-release lands on its core when the core already carries the level
+    # (2.0.0-rc.1 -> 2.0.0 for major), else bumps as usual (1.1.0-rc.1 -> 2.0.0).
     def bump(level)
       return nil unless level
-      return core if pre?
+      return core if pre? && core_carries?(level)
 
       case level
-      when :major then with(major: major + 1, minor: 0, patch: 0)
-      when :minor then with(minor: minor + 1, patch: 0)
-      when :patch then with(patch: patch + 1)
+      when :major then with(major: major + 1, minor: 0, patch: 0, pre: nil)
+      when :minor then with(minor: minor + 1, patch: 0, pre: nil)
+      when :patch then with(patch: patch + 1, pre: nil)
       else raise ArgumentError, "unknown bump level: #{level.inspect}"
       end
     end
@@ -51,6 +51,14 @@ module Shipnotes
     def to_s = pre ? "#{major}.#{minor}.#{patch}-#{pre}" : "#{major}.#{minor}.#{patch}"
 
     private
+
+      def core_carries?(level)
+        case level
+        when :major then minor.zero? && patch.zero?
+        when :minor then patch.zero?
+        else true
+        end
+      end
 
       def compare_pre(left, right)
         left.zip(right).each do |a, b|

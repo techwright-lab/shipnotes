@@ -6,3 +6,12 @@
 /test/dummy/tmp/
 *.gem
 .DS_Store
+/Gemfile.lock
+
+/docs/.bundle/
+/docs/vendor/
+/docs/_site/
+/docs/.jekyll-cache/
+/docs/.sass-cache/
+/docs/.jekyll-metadata
+/docs/changelog.md
