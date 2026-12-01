@@ -1,0 +1,8 @@
+/.bundle/
+/pkg/
+/tmp/
+/coverage/
+/test/dummy/log/
+/test/dummy/tmp/
+*.gem
+.DS_Store

@@ -1,0 +1,23 @@
+fields:
+  title: { type: string, required: true, description: One line that names the change }
+  kind: { type: enum, required: true, values: [added, changed, deprecated, removed, fixed, security] }
+  body: { type: text, description: Details for the reader }
+
+check:
+  ignore:
+    - test/**
+    - .github/**
+    - "**/*.md"
+    - .rubocop.yml
+    - Gemfile
+    - Gemfile.lock
+    - Rakefile
+
+versioning:
+  release_id: version
+  files:
+    - path: lib/shipnotes/version.rb
+      pattern: 'VERSION = "(?<version>[^"]+)"'
+
+render:
+  output: CHANGELOG.md

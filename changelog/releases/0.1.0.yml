@@ -1,0 +1,13 @@
+---
+release: 0.1.0
+date: '2026-12-01'
+version: 0.1.0
+entries:
+- id: initial-release
+  title: 'First release: changelog entries as files, a CI check, computed versions,
+    contract diffs and a Rails engine'
+  kind: added
+  body: 'Extracted from a production Rails app. Commands: init, new, status, lint,
+    check, release, render, notes, current, next. Includes OpenAPI (oasdiff) and MCP
+    tool-catalog breaking-change checks and a mountable engine with HTML, JSON and
+    Atom.'

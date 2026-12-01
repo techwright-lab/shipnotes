@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= content_for?(:title) ? yield(:title) : shipnotes_settings.title %></title>
+    <%= auto_discovery_link_tag(:atom, shipnotes_feed_url, title: shipnotes_settings.title) %>
+    <style>
+      :root { color-scheme: light dark; --shipnotes-muted: #6b7280; --shipnotes-accent: #2563eb; }
+      body { font: 16px/1.6 system-ui, sans-serif; margin: 0; }
+      .shipnotes { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem; }
+      .shipnotes-nav { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .9rem; }
+      .shipnotes-nav a[aria-current] { font-weight: 600; }
+      .shipnotes-release { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); margin-top: 2.5rem; padding-top: 1.5rem; }
+      .shipnotes-release time, .shipnotes-muted { color: var(--shipnotes-muted); font-size: .9rem; }
+      .shipnotes-entry h4 { margin: 1rem 0 .25rem; }
+      .shipnotes-badge { font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid currentColor; margin-left: .5rem; }
+      a { color: var(--shipnotes-accent); }
+    </style>
+  </head>
+  <body>
+    <main class="shipnotes"><%= yield %></main>
+  </body>
+</html>

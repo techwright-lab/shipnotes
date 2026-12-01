@@ -1,0 +1,11 @@
+# <%= title %>
+<% if unreleased.any? -%>
+
+## [Unreleased]
+<%= section(unreleased) -%>
+<% end -%>
+<% releases.each do |release| -%>
+
+## <%= release_heading(release) %>
+<%= section(release.entries) -%>
+<% end -%>
