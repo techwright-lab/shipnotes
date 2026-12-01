@@ -587,6 +587,18 @@ class CliIntegrationTest < Minitest::Test
     end
   end
 
+  def test_new_reads_the_root_given_with_an_equals_sign
+    root = project_dir
+    elsewhere = project_dir
+
+    status, out, = run_cli(elsewhere, "new", "--root=#{root}", "--title", "Add search", "--kind", "added")
+
+    assert_equal 0, status
+    assert_equal "created changelog/unreleased/add-search.yml\n", out
+    assert File.exist?(File.join(root, "changelog/unreleased/add-search.yml"))
+    refute Dir.exist?(File.join(elsewhere, "changelog"))
+  end
+
   private
 
     def on_feature(root, files)

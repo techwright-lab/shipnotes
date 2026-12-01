@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes docs/changelog.md from changelog/releases/ with Shipnotes's own
+# renderer. The page is built, never committed: a release pull request may
+# change only the files `shipnotes release` writes.
+
+$LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+require "shipnotes"
+
+root = File.expand_path("..", __dir__)
+target = File.expand_path(ARGV.fetch(0, "docs/changelog.md"), root)
+markdown = Shipnotes::Renderer.new(Shipnotes::Config.load(root)).changelog
+heading, body = markdown.split("\n", 2)
+
+File.write(target, <<~PAGE)
+  ---
+  layout: default
+  title: Changelog
+  nav_order: 12
+  permalink: /changelog/
+  render_with_liquid: false
+  ---
+
+  #{heading}
+
+  Every released version, newest first. Shipnotes builds this page from its own release files when a change reaches `main`.
+  #{body}
+PAGE
+puts "wrote #{target.delete_prefix("#{root}/")}"

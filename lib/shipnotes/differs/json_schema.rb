@@ -13,7 +13,10 @@ module Shipnotes
         new ||= {}
         findings = []
         add = ->(breaking, message) { findings << Finding.new(subject: subject, breaking: breaking, internal: internal, message: message) }
-        add.call(true, "#{path} type changed from #{old['type'].inspect} to #{new['type'].inspect}") if old["type"] != new["type"]
+        # An output with no declared type promised nothing, so declaring one breaks no caller.
+        if old["type"] != new["type"] && (input || old.key?("type"))
+          add.call(true, "#{path} type changed from #{old['type'].inspect} to #{new['type'].inspect}")
+        end
         if input
           (Array(new["required"]) - Array(old["required"])).each { |name| add.call(true, "#{path}.#{name} is now required") }
           (Array(old["enum"]) - Array(new["enum"])).each { |value| add.call(true, "#{path} no longer accepts #{value.inspect}") } if old["enum"]

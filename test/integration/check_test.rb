@@ -409,6 +409,20 @@ class CheckIntegrationTest < Minitest::Test
     refute result.passed?
   end
 
+  def test_deleting_a_contract_file_is_a_breaking_change
+    root = project_with(MCP, "mcp/tools.json" => tools_json(TOOLS))
+    branch(root, "feature")
+    File.delete(File.join(root, "mcp/tools.json"))
+    write_yaml(root, entry_path("drop-mcp"), entry_data("Drop MCP", "changed", surfaces: [ "mcp" ]))
+    commit(root, "feature")
+
+    result = check(root)
+
+    assert_includes result.notes, "mcp: #{Shipnotes::Finding.new(subject: 'mcp/tools.json', breaking: true, internal: false,
+                                                                 message: 'contract file removed')}"
+    assert(result.errors.any? { |error| error.start_with?("breaking: mcp has 1 breaking change(s)") })
+  end
+
   private
 
     def project_with(config, files = {})

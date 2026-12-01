@@ -7,6 +7,8 @@ check:
   ignore:
     - test/**
     - .github/**
+    - bin/**
+    - docs/**
     - "**/*.md"
     - .rubocop.yml
     - Gemfile

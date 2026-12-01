@@ -1,0 +1,245 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "date"
+require "fileutils"
+require "json"
+require "net/http"
+require "open3"
+require "rbconfig"
+require "tmpdir"
+require "yaml"
+
+class ShipnotesRelease
+  class Refusal < StandardError; end
+
+  REPOSITORY = "techwright-lab/shipnotes"
+  GEM = "shipnotes"
+  VERSION_FILE = "lib/shipnotes/version.rb"
+  WORKFLOWS = %w[ci.yml docs.yml].freeze
+  SHIPNOTES = File.expand_path("../exe/shipnotes", __dir__)
+  INDEX_ATTEMPTS = 30
+  INDEX_INTERVAL = 10
+
+  def initialize(env: ENV, directory: Dir.pwd, command: nil, http: nil, sleep: nil)
+    @env = env
+    @directory = directory
+    @command = command || method(:execute)
+    @http = http || method(:fetch)
+    @sleep = sleep || method(:sleep)
+  end
+
+  def notes!
+    refuse("Supply a stable three-part version") unless stable?
+    release_notes
+  end
+
+  def verify!
+    identity!
+    refuse("The checkout does not match the released commit") unless command("git", "rev-parse", "HEAD").strip == sha
+    output("version", version)
+    tagged = tag_commit
+    return skip("v#{version} is already released from #{tagged}") if tagged && tagged != sha
+    refuse("The released commit is not on main") unless %w[ahead identical].include?(api("compare/#{sha}...main").fetch("status"))
+    main_version = version_from(api("contents/#{VERSION_FILE}?ref=main").fetch("content").unpack1("m"))
+    refuse("A later main commit changed the version") unless main_version == version
+    verify_order!
+    pending = WORKFLOWS.reject { |workflow| workflow_passed?(workflow) }
+    return skip("Waiting for #{pending.join(', ')} to pass on this commit") unless pending.empty?
+
+    File.write(notes_path, release_notes)
+    output("source_date_epoch", command("git", "show", "-s", "--format=%ct", "HEAD").strip)
+    output("release", "true")
+    "Releasing v#{version} from #{sha}"
+  rescue KeyError, JSON::ParserError => error
+    refuse("Incomplete release evidence: #{error.class}")
+  end
+
+  def artifact!
+    identity!
+    epoch = command("git", "show", "-s", "--format=%ct", "HEAD").strip
+    refuse("The build timestamp must match the release commit") unless @env["SOURCE_DATE_EPOCH"] == epoch
+    Dir.mktmpdir("shipnotes-release-build") do |temporary|
+      first = File.join(temporary, "first.gem")
+      second = File.join(temporary, "second.gem")
+      [ first, second ].each do |path|
+        command({ "SOURCE_DATE_EPOCH" => epoch }, "gem", "build", "#{GEM}.gemspec", "--output", path)
+      end
+      refuse("Repeated gem builds differ") unless File.binread(first) == File.binread(second)
+      FileUtils.cp(first, artifact_path)
+    end
+    output("should_publish", published_identical? ? "false" : "true")
+  end
+
+  def finish!
+    identity!
+    refuse("The published gem has not been verified") unless published_identical?(wait: true)
+    unless verify_tag!
+      command("git", "tag", "-a", "v#{version}", sha, "-m", "Release v#{version}")
+      command("git", "push", "origin", "refs/tags/v#{version}")
+    end
+    title = "#{GEM} v#{version}"
+    releases = api("releases?per_page=100", paginate: true).flatten
+    existing = releases.find { |release| release.fetch("tag_name") == "v#{version}" }
+    if existing
+      correct = existing.fetch("body", "").to_s.strip == File.read(notes_path).strip &&
+        existing["name"] == title && existing["draft"] == false && existing["prerelease"] == false
+      unless correct
+        command("gh", "release", "edit", "v#{version}", "--repo", REPOSITORY, "--notes-file", notes_path,
+                "--title", title, "--draft=false", "--prerelease=false")
+      end
+      return
+    end
+    command("gh", "release", "create", "v#{version}", "--repo", REPOSITORY,
+            "--title", title, "--notes-file", notes_path, "--verify-tag")
+  end
+
+  private
+    def identity!
+      unless @env["GITHUB_REPOSITORY"] == REPOSITORY && @env["GITHUB_EVENT_NAME"] == "workflow_run" &&
+             @env["GITHUB_REF"] == "refs/heads/main"
+        refuse("Publishing must follow a main push check run in the upstream repository")
+      end
+      refuse("Supply a full commit SHA") unless /\A[0-9a-f]{40}\z/.match?(sha)
+      refuse("Supply a stable three-part version") unless stable?
+    end
+
+    # Shipnotes can cut a pre-release such as 1.0.0-rc.1, but RubyGems spells
+    # that 1.0.0.pre.rc.1, so a pre-release never publishes from here.
+    def stable? = /\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\z/.match?(version)
+
+    def workflow_passed?(workflow)
+      pages = api("actions/workflows/#{workflow}/runs?head_sha=#{sha}&event=push&branch=main&per_page=100", paginate: true)
+      runs = pages.flat_map { |page| page.fetch("workflow_runs") }
+      latest = runs.max_by { |run| Integer(run.fetch("id")) }
+      return false unless latest && latest["status"] == "completed"
+
+      valid = latest["head_sha"] == sha && latest["event"] == "push" && latest["head_branch"] == "main" &&
+        latest.dig("head_repository", "full_name") == REPOSITORY && latest["path"] == ".github/workflows/#{workflow}" &&
+        latest["conclusion"] == "success"
+      refuse("#{workflow} did not pass on this commit") unless valid
+      true
+    end
+
+    def skip(reason)
+      output("release", "false")
+      File.open(@env.fetch("GITHUB_STEP_SUMMARY"), "a") { |file| file.puts(reason) } if @env["GITHUB_STEP_SUMMARY"]
+      reason
+    end
+
+    def verify_tag!
+      tagged = tag_commit
+      return false unless tagged
+      refuse("The existing release tag points to another commit") unless tagged == sha
+
+      true
+    end
+
+    def tag_commit
+      refs = api("git/matching-refs/tags/v#{version}")
+      tag = refs.find { |ref| ref.fetch("ref") == "refs/tags/v#{version}" }
+      return unless tag
+
+      object = tag.fetch("object")
+      5.times do
+        break unless object.fetch("type") == "tag"
+
+        object = api("git/tags/#{object.fetch('sha')}").fetch("object")
+      end
+      refuse("The existing release tag does not point to a commit") unless object.fetch("type") == "commit"
+      object.fetch("sha")
+    end
+
+    def verify_order!
+      tags = api("git/matching-refs/tags/v")
+      later = tags.filter_map { |tag| tag.fetch("ref")[%r{\Arefs/tags/v(\d+\.\d+\.\d+)\z}, 1] }
+        .any? { |tag| Gem::Version.new(tag) > Gem::Version.new(version) }
+      refuse("A newer release tag already exists") if later
+    end
+
+    # The notes come from the release file through shipnotes itself, so a
+    # version without a release file cannot publish.
+    def release_notes
+      notes = command(RbConfig.ruby, SHIPNOTES, "notes", version, "--root", @directory)
+      refuse("The release #{version} has no notes") unless notes.lines.any? { |line| line.match?(/\A\s*[^#\s]/) }
+      date = Date.iso8601(YAML.safe_load_file(release_file, permitted_classes: [ Date ]).fetch("date").to_s)
+      refuse("The release #{version} is dated in the future") if date > Date.today
+      notes
+    rescue Date::Error, KeyError, Errno::ENOENT
+      refuse("The release #{version} has no valid date")
+    end
+
+    # RubyGems answers 404 for a version for a few minutes after a successful push.
+    def published_identical?(wait: false)
+      attempts = wait ? INDEX_ATTEMPTS : 1
+      status = body = nil
+      attempts.times do |attempt|
+        status, body = @http.call("https://rubygems.org/api/v2/rubygems/#{GEM}/versions/#{version}.json")
+        break unless status == 404 && attempt < attempts - 1
+
+        @sleep.call(INDEX_INTERVAL)
+      end
+      return false if status == 404
+      refuse("Could not verify the RubyGems version") unless status == 200
+
+      metadata = JSON.parse(body)
+      unless metadata.is_a?(Hash) && metadata["version"] == version && metadata["platform"] == "ruby"
+        refuse("RubyGems returned unexpected version metadata")
+      end
+      status, bytes = @http.call("https://rubygems.org/downloads/#{GEM}-#{version}.gem")
+      refuse("Could not fetch the existing RubyGems artifact") unless status == 200
+      refuse("This version already exists with different contents; use a new version") unless File.binread(artifact_path) == bytes.b
+      true
+    rescue JSON::ParserError
+      refuse("RubyGems returned invalid version metadata")
+    end
+
+    def fetch(url)
+      uri = URI(url)
+      Net::HTTP.start(uri.host, uri.port, nil, use_ssl: true, open_timeout: 15, read_timeout: 30) do |http|
+        response = http.get(uri.request_uri)
+        [ response.code.to_i, response.body ]
+      end
+    end
+
+    def api(path, paginate: false)
+      args = [ "gh", "api", "repos/#{REPOSITORY}/#{path}" ]
+      args.concat([ "--paginate", "--slurp" ]) if paginate
+      JSON.parse(command(*args))
+    end
+
+    def execute(*args)
+      stdout, stderr, status = Open3.capture3(*args, chdir: @directory)
+      refuse("Release command failed: #{stderr.strip}") unless status.success?
+      stdout
+    end
+
+    def command(*args) = @command.call(*args)
+
+    def version = @env.fetch("RELEASE_VERSION") { version_from(command("git", "show", "HEAD:#{VERSION_FILE}")).to_s }
+    def sha = @env.fetch("RELEASE_SHA", "")
+    def notes_path = File.join(@env.fetch("RUNNER_TEMP"), "shipnotes-release-notes.md")
+    def artifact_path = File.join(@directory, "#{GEM}-#{version}.gem")
+    def release_file = File.join(@directory, "changelog/releases/#{version}.yml")
+    def version_from(source) = source[/^\s*VERSION = "([^"]+)"\s*$/, 1]
+    def refuse(message) = raise(Refusal, message)
+
+    def output(key, value)
+      File.open(@env.fetch("GITHUB_OUTPUT"), "a") { |file| file.puts("#{key}=#{value}") }
+    end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    gate = ShipnotesRelease.new
+    case ARGV
+    when [ "notes" ] then print gate.notes!
+    when [ "verify" ] then puts gate.verify!
+    when [ "artifact" ] then gate.artifact!
+    when [ "finish" ] then gate.finish!
+    else abort "Usage: bin/release-check notes|verify|artifact|finish"
+    end
+  rescue StandardError => error
+    abort "Release refused: #{error.message}"
+  end
+end

@@ -10,6 +10,8 @@ It also renders `CHANGELOG.md`, prints release notes for GitHub releases, and sh
 
 The core uses only the Ruby standard library. It does not need Rails, a database or `bundle install` to run in CI.
 
+**Documentation:** https://techwright-lab.github.io/shipnotes/ ([changelog](https://techwright-lab.github.io/shipnotes/changelog/))
+
 ## Install
 
 ```ruby

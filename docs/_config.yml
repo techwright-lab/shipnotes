@@ -1,0 +1,24 @@
+title: Shipnotes
+description: Changelog entries as files, checked in CI, released with a computed semantic version.
+url: https://techwright-lab.github.io
+baseurl: /shipnotes
+theme: just-the-docs
+permalink: pretty
+search_enabled: true
+heading_anchors: true
+aux_links:
+  GitHub: https://github.com/techwright-lab/shipnotes
+  RubyGems: https://rubygems.org/gems/shipnotes
+gh_edit_link: true
+gh_edit_link_text: Edit this page on GitHub
+gh_edit_repository: https://github.com/techwright-lab/shipnotes
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: edit
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - .bundle
+  - .jekyll-cache
+  - _site

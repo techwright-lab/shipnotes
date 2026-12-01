@@ -73,4 +73,11 @@ class SemverTest < Minitest::Test
   def test_bump_rejects_an_unknown_level
     assert_raises(ArgumentError) { Semver.parse("1.0.0").bump(:huge) }
   end
+  # npm semver: a pre-release lands on its core only when the core already carries the level.
+  def test_bump_from_a_pre_release_whose_core_is_below_the_level
+    assert_equal "2.0.0", Semver.parse("1.1.0-rc.1").bump(:major).to_s
+    assert_equal "1.1.0", Semver.parse("1.1.0-rc.1").bump(:minor).to_s
+    assert_equal "1.2.0", Semver.parse("1.1.1-rc.1").bump(:minor).to_s
+    assert_equal "1.1.1", Semver.parse("1.1.1-rc.1").bump(:patch).to_s
+  end
 end

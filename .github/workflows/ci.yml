@@ -18,6 +18,8 @@ jobs:
           ruby-version: "4.0"
           bundler-cache: true
       - run: bundle exec rubocop -f github
+      - name: Require a release file with notes for the gem version
+        run: ruby bin/release-check notes
 
   test:
     runs-on: ubuntu-latest

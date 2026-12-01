@@ -58,4 +58,18 @@ class McpToolsDifferTest < Minitest::Test
 
     assert_equal "an MCP tool catalog must be a list of tools or {\"tools\": [...]}", error.message
   end
+  def test_an_invalid_catalog_is_an_error_not_a_crash
+    error = assert_raises(Shipnotes::Error) { Shipnotes::Differs::McpTools.call("{", "[]") }
+    assert_includes error.message, "the base MCP tool catalog is not valid JSON"
+    error = assert_raises(Shipnotes::Error) { diff([ tool("search") ], [ { "description" => "no name" } ]) }
+    assert_includes error.message, "every MCP tool needs a name"
+  end
+
+  def test_declaring_an_output_schema_is_not_breaking
+    output = { "type" => "object", "properties" => { "hits" => { "type" => "array" } } }
+
+    findings = diff([ tool("search") ], [ tool("search", output: output) ])
+
+    assert_equal [ [ false, "search", "output.hits added" ] ], summary(findings)
+  end
 end
