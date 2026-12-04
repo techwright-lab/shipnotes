@@ -1,0 +1,13 @@
+<article class="shipnotes-entry" id="change-<%= entry.id %>">
+  <h4 class="shipnotes-entry__title">
+    <%= entry.title %>
+    <% if shipnotes_publication.status(entry) == "pending" %><span class="shipnotes-badge">Coming soon</span><% end %>
+    <%= link_to "#", shipnotes_entry_url(entry), class: "shipnotes-entry__link", "aria-label": "Link to this change" %>
+  </h4>
+  <% shipnotes_details(entry).each do |label, text| %>
+    <div class="shipnotes-entry__detail">
+      <% if label %><strong><%= label %>:</strong><% end %>
+      <%= simple_format(text) %>
+    </div>
+  <% end %>
+</article>

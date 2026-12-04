@@ -1,0 +1,6 @@
+<header class="shipnotes-header">
+  <h1 class="shipnotes-header__title"><%= heading %></h1>
+  <% description = @surface&.description || shipnotes_settings.description %>
+  <% if description.present? %><p class="shipnotes-header__lead"><%= description %></p><% end %>
+  <%= render "shipnotes/releases/nav" %>
+</header>

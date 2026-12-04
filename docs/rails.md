@@ -60,7 +60,7 @@ A page past the last page, a malformed page number or an unknown entry returns 4
 
 ### HTML
 
-The page shows the title and the description. When surfaces are configured, a navigation bar links to every surface and to "All changes". It also links to the Atom feed. Each release shows its version, or its id when it has no version, and its date. Entries are grouped by `render.group_by`. The fields in `render.details` appear under each title. When more than one detail field is shown, each detail has a label.
+The page shows the title and the description. When surfaces are configured, a navigation bar links to every surface and to "All changes". It also links to the Atom feed. Each release shows its version and its date, or only its date when it has no version. Each entry title has a link to that entry, shown on hover. Entries are grouped by `render.group_by`. The fields in `render.details` appear under each title. When more than one detail field is shown, each detail has a label.
 
 Each entry has the anchor `#change-ID`. Each release has the anchor `#release-ID`.
 
@@ -161,15 +161,66 @@ With caching on, the engine reads `.shipnotes.yml` and the release files once pe
 
 With the default `cache = nil`, caching follows `config.eager_load`. It is usually on in production and off in development. `flag_enabled` runs on each request in both cases.
 
+## Theme the default views
+
+The default views read CSS variables. Set them in your own stylesheet to match your site, without copying any view:
+
+```css
+:root {
+  --shipnotes-ink: #eceee8;
+  --shipnotes-muted: #a3aaa5;
+  --shipnotes-accent: #34d399;
+  --shipnotes-accent-ink: #03140c;
+  --shipnotes-rule: #242828;
+  --shipnotes-font: "Inter", sans-serif;
+}
+```
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `--shipnotes-ink` | the inherited color | Text and titles |
+| `--shipnotes-muted` | `GrayText` | Dates, group headings, details |
+| `--shipnotes-accent` | blue: `#1d4ed8` light, `#60a5fa` dark | Links, the current section, the "Coming soon" badge |
+| `--shipnotes-accent-ink` | white light, `#0b1220` dark | Text on the current section |
+| `--shipnotes-rule` | the text color at 18% | Lines between releases, link borders |
+| `--shipnotes-font` | the inherited font | The page font |
+| `--shipnotes-width` | `60rem` | The page width |
+| `--shipnotes-space` | `clamp(2rem, 6vw, 4.5rem)` | The space above and below the page |
+| `--shipnotes-radius`, `--shipnotes-radius-pill` | `0.5rem`, `999px` | Corners |
+
+The styles live in the partial `shipnotes/_styles.html.erb`. The default layout renders it. With your own layout, render it in the `<head>` or write your own CSS for the same class names:
+
+```erb
+<%= render "shipnotes/styles" %>
+```
+
 ## Override the views
 
-Copy a view to the same path in your app to override it:
+Copy the views into your app to edit them. A view at the same path in your app replaces the engine's.
 
-| Path in your app | Renders |
-| --- | --- |
-| `app/views/shipnotes/releases/index.html.erb` | The HTML page |
-| `app/views/shipnotes/releases/index.atom.builder` | The Atom feed |
-| `app/views/layouts/shipnotes/application.html.erb` | The default layout |
+```bash
+bin/rails generate shipnotes:views                        # every view and the styles
+bin/rails generate shipnotes:views --only entry release   # only these
+bin/rails generate shipnotes:views --layout               # the standalone layout too
+bin/rails shipnotes:views ONLY=entry,release LAYOUT=1     # the same, as a rake task
+```
+
+The generator asks before it replaces a file you already have. Pass `--force`, or `FORCE=1` to the task, to replace without asking.
+
+| Name | Path in your app | Renders |
+| --- | --- | --- |
+| `index` | `app/views/shipnotes/releases/index.html.erb` | The page: header, releases, pagination |
+| `header` | `app/views/shipnotes/releases/_header.html.erb` | The title, the description and the navigation |
+| `nav` | `app/views/shipnotes/releases/_nav.html.erb` | The surface links and the feed link |
+| `release` | `app/views/shipnotes/releases/_release.html.erb` | One release: version, date and its groups of entries |
+| `entry` | `app/views/shipnotes/releases/_entry.html.erb` | One entry: title, badge, link and details |
+| `pagination` | `app/views/shipnotes/releases/_pagination.html.erb` | The "Newer" and "Older" links |
+| `empty` | `app/views/shipnotes/releases/_empty.html.erb` | The text when nothing is released |
+| `atom` | `app/views/shipnotes/releases/index.atom.builder` | The Atom feed |
+| `styles` | `app/views/shipnotes/_styles.html.erb` | The CSS of the default views |
+| (`--layout`) | `app/views/layouts/shipnotes/application.html.erb` | The standalone layout |
+
+Copy only the partials you change. The views you do not copy keep coming from the engine, so they get fixes when you update the gem.
 
 These instance variables are available in the views:
 
@@ -186,6 +237,7 @@ These helpers are available:
 | `shipnotes_groups(entries)` | Pairs of `[heading, entries]`, grouped by `render.group_by`. The heading is `nil` without grouping. |
 | `shipnotes_details(entry)` | Pairs of `[label, text]` for the `render.details` fields that have text. The label is `nil` when only one detail field is configured. |
 | `shipnotes_release_title(release)` | The version, or the id when there is no version. |
+| `shipnotes_date(release, format: "%B %-d, %Y")` | The release date, formatted with `strftime`. |
 | `shipnotes_entry_url(entry)` | The URL of the page that holds the entry, with its anchor. |
 | `shipnotes_page_path(page)` | The path of a page number on the current surface. |
 | `shipnotes_feed_url` | The Atom feed URL of the current surface. |

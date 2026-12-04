@@ -1,0 +1,18 @@
+<section class="shipnotes-release" id="release-<%= release.id %>" aria-labelledby="release-<%= release.id %>-title">
+  <header class="shipnotes-release__head">
+    <% if release.version %>
+      <h2 class="shipnotes-release__title" id="release-<%= release.id %>-title"><%= release.version %></h2>
+      <time class="shipnotes-release__date" datetime="<%= release.date %>"><%= shipnotes_date(release) %></time>
+    <% else %>
+      <h2 class="shipnotes-release__title" id="release-<%= release.id %>-title"><time datetime="<%= release.date %>"><%= shipnotes_date(release) %></time></h2>
+    <% end %>
+  </header>
+  <div class="shipnotes-release__body">
+    <% shipnotes_groups(release.entries).each do |group, entries| %>
+      <div class="shipnotes-group">
+        <% if group %><h3 class="shipnotes-group__title"><%= group %></h3><% end %>
+        <%= render partial: "shipnotes/releases/entry", collection: entries %>
+      </div>
+    <% end %>
+  </div>
+</section>

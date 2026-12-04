@@ -1,51 +1,11 @@
 <% heading = @surface&.title || shipnotes_settings.title %>
 <% content_for(:title, heading) %>
-<header class="shipnotes-header">
-  <h1><%= heading %></h1>
-  <% description = @surface&.description || shipnotes_settings.description %>
-  <% if description.present? %><p class="shipnotes-muted"><%= description %></p><% end %>
-  <nav class="shipnotes-nav" aria-label="Changelog sections">
-    <% if shipnotes_config.surfaces? %>
-      <%= link_to "All changes", root_path, "aria-current": (@surface ? nil : "page") %>
-      <% shipnotes_config.surfaces.each_value do |surface| %>
-        <%= link_to surface.title, surface_releases_path(surface.key), "aria-current": (@surface&.key == surface.key ? "page" : nil) %>
-      <% end %>
-    <% end %>
-    <%= link_to "Atom feed", shipnotes_feed_url %>
-  </nav>
-</header>
-
-<% if @releases.empty? %>
-  <p class="shipnotes-muted">Nothing has been released yet.</p>
-<% end %>
-
-<% @releases.each do |release| %>
-  <section class="shipnotes-release" id="release-<%= release.id %>">
-    <h2><%= shipnotes_release_title(release) %> <time datetime="<%= release.date %>"><%= Date.iso8601(release.date).strftime("%B %-d, %Y") %></time></h2>
-    <% shipnotes_groups(release.entries).each do |group, entries| %>
-      <% if group %><h3><%= group %></h3><% end %>
-      <% entries.each do |entry| %>
-        <article class="shipnotes-entry" id="change-<%= entry.id %>">
-          <h4>
-            <%= entry.title %>
-            <% if shipnotes_publication.status(entry) == "pending" %><span class="shipnotes-badge">Coming soon</span><% end %>
-          </h4>
-          <% shipnotes_details(entry).each do |label, text| %>
-            <div class="shipnotes-detail">
-              <% if label %><strong><%= label %>:</strong><% end %>
-              <%= simple_format(text) %>
-            </div>
-          <% end %>
-        </article>
-      <% end %>
-    <% end %>
-  </section>
-<% end %>
-
-<% if @total_pages > 1 %>
-  <nav class="shipnotes-nav shipnotes-pagination" aria-label="Pages">
-    <% if @page > 1 %><%= link_to "Newer", shipnotes_page_path(@page - 1), rel: "prev" %><% end %>
-    <span class="shipnotes-muted">Page <%= @page %> of <%= @total_pages %></span>
-    <% if @page < @total_pages %><%= link_to "Older", shipnotes_page_path(@page + 1), rel: "next" %><% end %>
-  </nav>
-<% end %>
+<div class="shipnotes">
+  <%= render "shipnotes/releases/header", heading: heading %>
+  <% if @releases.empty? %>
+    <%= render "shipnotes/releases/empty" %>
+  <% else %>
+    <%= render partial: "shipnotes/releases/release", collection: @releases %>
+  <% end %>
+  <%= render "shipnotes/releases/pagination" if @total_pages > 1 %>
+</div>

@@ -228,7 +228,13 @@ Shipnotes.configure do |config|
 end
 ```
 
-Override any view by adding the same path to your app, for example `app/views/shipnotes/releases/index.html.erb`. The helpers `shipnotes_groups`, `shipnotes_details`, `shipnotes_entry_url` and `shipnotes_publication` are available there.
+Restyle the default views with CSS variables (`--shipnotes-accent`, `--shipnotes-ink` and others), or copy them into your app to edit them:
+
+```bash
+bin/rails generate shipnotes:views --only entry release   # or: bin/rails shipnotes:views ONLY=entry,release
+```
+
+A view at the same path in your app replaces the engine's. The helpers `shipnotes_groups`, `shipnotes_details`, `shipnotes_date`, `shipnotes_entry_url` and `shipnotes_publication` are available there.
 
 To build your own page instead, read the data directly:
 

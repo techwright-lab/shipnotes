@@ -1,0 +1,5 @@
+<nav class="shipnotes-pagination" aria-label="Pages">
+  <% if @page > 1 %><%= link_to "Newer", shipnotes_page_path(@page - 1), rel: "prev" %><% end %>
+  <span>Page <%= @page %> of <%= @total_pages %></span>
+  <% if @page < @total_pages %><%= link_to "Older", shipnotes_page_path(@page + 1), rel: "next" %><% end %>
+</nav>

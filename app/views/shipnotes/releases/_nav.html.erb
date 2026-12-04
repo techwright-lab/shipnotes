@@ -1,0 +1,9 @@
+<nav class="shipnotes-nav" aria-label="Changelog sections">
+  <% if shipnotes_config.surfaces? %>
+    <%= link_to "All changes", root_path, "aria-current": (@surface ? nil : "page") %>
+    <% shipnotes_config.surfaces.each_value do |surface| %>
+      <%= link_to surface.title, surface_releases_path(surface.key), "aria-current": (@surface&.key == surface.key ? "page" : nil) %>
+    <% end %>
+  <% end %>
+  <%= link_to "Atom feed", shipnotes_feed_url, class: "shipnotes-nav__feed" %>
+</nav>
