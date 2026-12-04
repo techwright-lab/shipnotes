@@ -242,9 +242,9 @@ Shipnotes::Publication.new(config, flag_enabled: ->(flag) { Flipper.enabled?(fla
 | | Shipnotes | changesets | changie | towncrier |
 |---|---|---|---|---|
 | One file per change | yes | yes | yes | yes |
-| Custom fields and rules | yes | no | yes | no |
-| Bump computed from entries | yes | yes | yes | no |
-| Check knows which paths need an entry | yes | no | no | no |
+| Custom fields and rules | yes | no | yes | no (custom types only) |
+| Bump computed from entries | yes | yes (the highest bump the files declare) | yes | no |
+| Check knows which paths need an entry | yes | per package | no | no |
 | Release PR verified in CI | yes | no | no | no |
 | OpenAPI / MCP breaking-change gate | yes | no | no | no |
 | Rails engine with HTML, JSON, Atom | yes | no | no | no |
