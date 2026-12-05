@@ -1,3 +1,0 @@
-title: The pull request that adopts Shipnotes may backfill past releases
-kind: changed
-body: 'When the base has no `.shipnotes.yml` and no changelog folder, `shipnotes check` notes that the pull request adopts Shipnotes and skips the release-file rules, so it can add several backfilled release files at once. The schema still validates them.'
