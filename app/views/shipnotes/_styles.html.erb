@@ -1,0 +1,88 @@
+<style>
+  .shipnotes {
+    max-width: var(--shipnotes-width, 60rem);
+    margin: 0 auto;
+    padding: var(--shipnotes-space, clamp(2rem, 6vw, 4.5rem)) 1.25rem;
+    color: var(--shipnotes-ink, inherit);
+    font-family: var(--shipnotes-font, inherit);
+    line-height: 1.6;
+  }
+  .shipnotes a { color: var(--shipnotes-accent, light-dark(#1d4ed8, #60a5fa)); text-underline-offset: 0.2em; }
+  .shipnotes-header { margin-bottom: clamp(2rem, 5vw, 3.5rem); }
+  .shipnotes-header__title { font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
+  .shipnotes-header__lead { color: var(--shipnotes-muted, GrayText); font-size: 1.125rem; max-width: 42rem; margin: 0.75rem 0 0; }
+
+  .shipnotes-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; font-size: 0.9375rem; }
+  .shipnotes-nav a {
+    padding: 0.375rem 0.875rem;
+    border: 1px solid var(--shipnotes-rule, color-mix(in srgb, currentColor 18%, transparent));
+    border-radius: var(--shipnotes-radius-pill, 999px);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  .shipnotes-nav a:hover { border-color: var(--shipnotes-accent, light-dark(#1d4ed8, #60a5fa)); }
+  .shipnotes-nav a[aria-current="page"] { background: var(--shipnotes-accent, light-dark(#1d4ed8, #60a5fa)); border-color: transparent; color: var(--shipnotes-accent-ink, light-dark(#ffffff, #0b1220)); }
+  .shipnotes-nav__feed { margin-left: auto; }
+
+  .shipnotes-release {
+    display: grid;
+    gap: 0.5rem 2rem;
+    padding-block: 2rem;
+    border-top: 1px solid var(--shipnotes-rule, color-mix(in srgb, currentColor 18%, transparent));
+  }
+  @media (min-width: 48rem) {
+    .shipnotes-release { grid-template-columns: 13rem minmax(0, 1fr); }
+    .shipnotes-release__head { position: sticky; top: 1.5rem; align-self: start; }
+  }
+  .shipnotes-release__title { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
+  .shipnotes-release__date { display: block; color: var(--shipnotes-muted, GrayText); font-size: 0.875rem; margin-top: 0.25rem; }
+
+  .shipnotes-group + .shipnotes-group { margin-top: 1.75rem; }
+  .shipnotes-group__title {
+    color: var(--shipnotes-muted, GrayText);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin: 0 0 0.5rem;
+  }
+
+  .shipnotes-entry { position: relative; padding-block: 0.5rem; scroll-margin-top: 1.5rem; }
+  .shipnotes-entry:target { border-radius: var(--shipnotes-radius, 0.5rem); outline: 2px solid var(--shipnotes-accent, light-dark(#1d4ed8, #60a5fa)); outline-offset: 0.5rem; }
+  .shipnotes-entry__title { font-size: 1.0625rem; line-height: 1.4; margin: 0; }
+  .shipnotes-entry__link { position: absolute; left: -1.25rem; opacity: 0; text-decoration: none; transition: opacity 160ms ease; }
+  @media (hover: none) { .shipnotes-entry__link { display: none; } }
+  .shipnotes-entry:hover .shipnotes-entry__link, .shipnotes-entry__link:focus-visible { opacity: 1; }
+  .shipnotes-entry__detail { color: var(--shipnotes-muted, GrayText); margin-top: 0.25rem; }
+  .shipnotes-entry__detail p { margin: 0 0 0.5rem; }
+  .shipnotes-entry__detail strong { color: var(--shipnotes-ink, inherit); font-weight: 600; }
+
+  .shipnotes-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.0625rem 0.5rem;
+    border: 1px solid currentColor;
+    border-radius: var(--shipnotes-radius-pill, 999px);
+    color: var(--shipnotes-accent, light-dark(#1d4ed8, #60a5fa));
+    font-size: 0.75rem;
+    font-weight: 500;
+    vertical-align: 0.15em;
+  }
+
+  .shipnotes-empty { color: var(--shipnotes-muted, GrayText); }
+  .shipnotes-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--shipnotes-rule, color-mix(in srgb, currentColor 18%, transparent));
+    color: var(--shipnotes-muted, GrayText);
+    font-size: 0.9375rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shipnotes-nav a, .shipnotes-entry__link { transition: none; }
+  }
+</style>

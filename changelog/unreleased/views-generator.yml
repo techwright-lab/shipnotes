@@ -1,0 +1,3 @@
+title: Copy the Rails engine's views into your app with `rails generate shipnotes:views`
+kind: added
+body: 'The HTML page is now split into partials (header, nav, release, entry, pagination, empty) that you can copy one at a time, with `--only` and `--layout`, or with the `shipnotes:views` rake task. The default views read `--shipnotes-*` CSS variables, so a site can restyle them without copying any view. New helper: `shipnotes_date`.'

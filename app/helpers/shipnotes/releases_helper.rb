@@ -17,6 +17,8 @@ module Shipnotes
 
     def shipnotes_release_title(release) = release.version || release.id
 
+    def shipnotes_date(release, format: "%B %-d, %Y") = Date.iso8601(release.date).strftime(format)
+
     def shipnotes_page_path(page)
       query = page > 1 ? { page: page } : {}
       @surface ? surface_releases_path(@surface.key, query) : (page > 1 ? all_releases_path(query) : root_path)

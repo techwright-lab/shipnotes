@@ -58,8 +58,8 @@ class ReleasesControllerTest < ActionDispatch::IntegrationTest
     assert_operator body.index("1.2.0"), :<, body.index("1.1.0")
     assert_includes body, "List sites over the API"
     assert_includes body, "A search box on every page."
-    assert_includes body, "<h3>Added</h3>"
-    assert_includes body, "<h3>Fixed</h3>"
+    assert_select "h3.shipnotes-group__title", "Added"
+    assert_select "h3.shipnotes-group__title", "Fixed"
     refute_includes body, "Operator dashboard"
     assert_select "article#change-search h4", /Search your sites/
   end
