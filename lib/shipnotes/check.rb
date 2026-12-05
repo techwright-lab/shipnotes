@@ -67,6 +67,11 @@ module Shipnotes
         edited = head_versions.select { |label, value| base_versions.key?(label) && base_versions[label] != value }.keys
         return false if edited.empty? && release_changes.empty?
 
+        if adopting?
+          @notes << "adopting Shipnotes: the base has no Shipnotes files, so release files and versions are not checked against `shipnotes release`"
+          return false
+        end
+
         errors = verify_release(base_versions, head_versions)
         if errors.empty?
           @notes << "release PR verified"
@@ -78,6 +83,9 @@ module Shipnotes
         errors.each { |error| @errors << "versions: #{error}" }
         false
       end
+
+      # The PR that adopts Shipnotes may backfill past releases; schema still validates them.
+      def adopting? = @diff.base_source.read(Config::FILE).nil? && @diff.base_source.list(@config.directory).empty?
 
       def verify_release(base_versions, head_versions)
         changes = release_changes

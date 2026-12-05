@@ -60,6 +60,16 @@ A release pull request is valid when all of these are true:
 
 Each failed rule is an error with the prefix `versions:`.
 
+#### The pull request that adopts Shipnotes
+
+A project that adopts Shipnotes may backfill its past releases in the same pull request, several release files at once. The check treats a pull request as adopting when the base has no `.shipnotes.yml` and no file in the changelog folder. It then skips the release rules above, prints this note and goes on to step 4:
+
+```text
+  adopting Shipnotes: the base has no Shipnotes files, so release files and versions are not checked against `shipnotes release`
+```
+
+Step 1 still validates every backfilled release file against the schema. Write the backfill with `shipnotes release --date`, oldest release first: `release` refuses a date before the last release. Once the adopting pull request is merged, the base has Shipnotes files, and every later release goes through the rules above.
+
 ### 4. The entry rule
 
 The check decides which entries the diff needs. Files under the changelog directory never count.
