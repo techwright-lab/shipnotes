@@ -21,6 +21,7 @@ class CheckIntegrationTest < Minitest::Test
       { "name" => "fetch", "inputSchema" => { "type" => "object", "properties" => { "url" => { "type" => "string" } } } }
     ]
   }.freeze
+  DATE_IDS = SURFACES.merge("versioning" => { "scheme" => "none", "release_id" => "date" }).freeze
   MCP = { "surfaces" => { "mcp" => { "contract" => { "file" => "mcp/tools.json", "differ" => "mcp_tools" } } } }.freeze
 
   # require_entry "always"
@@ -268,6 +269,33 @@ class CheckIntegrationTest < Minitest::Test
     assert_includes result.notes, "release PR verified"
   end
 
+  def test_the_pr_that_adopts_shipnotes_may_backfill_releases
+    root = git_project("lib/demo.rb" => "1\n")
+    on_feature(root, Shipnotes::Config::FILE => YAML.dump(DATE_IDS), "CHANGELOG.md" => "# Changelog\n",
+                     backfill_path("2026.11.01.1") => backfill("2026.11.01.1", "2026-11-01", "first"),
+                     backfill_path("2026.11.08.1") => backfill("2026.11.08.1", "2026-11-08", "second"))
+
+    result = check(root)
+
+    assert_passes result
+    assert(result.notes.any? { |note| note.start_with?("adopting Shipnotes") }, result.notes.inspect)
+  end
+
+  def test_a_backfilled_release_in_the_adopting_pr_must_still_be_valid
+    root = git_project("lib/demo.rb" => "1\n")
+    on_feature(root, Shipnotes::Config::FILE => YAML.dump(DATE_IDS),
+                     backfill_path("2026.11.01.1") => backfill("2026.11.01.1", "2026-11-01", "first").except("date"))
+
+    refute check(root).passed?
+  end
+
+  def test_a_hand_written_release_fails_once_the_changelog_folder_exists_without_a_config_file
+    root = git_project(backfill_path("2026.11.01.1") => backfill("2026.11.01.1", "2026-11-01", "first"))
+    on_feature(root, backfill_path("2026.11.08.1") => backfill("2026.11.08.1", "2026-11-08", "second"))
+
+    assert_invalid_release check(root), "versions: the release entries must be exactly the unreleased files it deletes"
+  end
+
   def test_release_file_edited_after_generation_fails
     root = released_project(VERSIONED)
     feature_with_entry(root)
@@ -486,6 +514,12 @@ class CheckIntegrationTest < Minitest::Test
       yield data
       write_yaml(root, path, data)
       commit(root, "edit release")
+    end
+
+    def backfill_path(id) = "changelog/releases/#{id}.yml"
+
+    def backfill(id, date, entry_id)
+      { "release" => id, "date" => date, "entries" => [ { "id" => entry_id, "title" => entry_id.capitalize, "kind" => "added", "surfaces" => [ "app" ] } ] }
     end
 
     def tools_json(catalog) = JSON.pretty_generate(catalog)
