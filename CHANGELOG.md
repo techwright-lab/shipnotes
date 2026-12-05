@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- Copy the Rails engine's views into your app with `rails generate shipnotes:views`
+
+  The HTML page is now split into partials (header, nav, release, entry, pagination, empty) that you can copy one at a time, with `--only` and `--layout`, or with the `shipnotes:views` rake task. The default views read `--shipnotes-*` CSS variables, so a site can restyle them without copying any view. New helper: `shipnotes_date`.
+
+### Changed
+
+- The pull request that adopts Shipnotes may backfill past releases
+
+  When the base has no `.shipnotes.yml` and no changelog folder, `shipnotes check` notes that the pull request adopts Shipnotes and skips the release-file rules, so it can add several backfilled release files at once. The schema still validates them.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
