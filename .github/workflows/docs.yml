@@ -20,7 +20,7 @@ jobs:
       BUNDLE_GEMFILE: ${{ github.workspace }}/docs/Gemfile
       JEKYLL_ENV: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
@@ -31,7 +31,7 @@ jobs:
         run: bundle exec jekyll build --source docs --destination docs/_site --strict_front_matter --trace
       - name: Check pages, links, assets, and search index
         run: bundle exec ruby bin/check-docs docs/_site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/_site
 
@@ -48,4 +48,4 @@ jobs:
     steps:
       - name: Deploy documentation
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -153,7 +153,7 @@ changelog:
   runs-on: ubuntu-latest
   permissions: { contents: read, pull-requests: read }
   steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with: { fetch-depth: 0 }
     - uses: ruby/setup-ruby@v1
       with: { bundler-cache: true }

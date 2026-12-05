@@ -20,6 +20,7 @@ File.write(target, <<~PAGE)
   nav_order: 12
   permalink: /changelog/
   render_with_liquid: false
+  edit_link: false
   ---
 
   #{heading}

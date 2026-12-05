@@ -12,7 +12,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
@@ -28,7 +28,7 @@ jobs:
       matrix:
         ruby: [ "3.2", "3.3", "3.4", "4.0" ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
@@ -38,6 +38,29 @@ jobs:
           git config --global user.name CI
       - run: bundle exec rake test
 
+  oasdiff:
+    runs-on: ubuntu-latest
+    env:
+      OASDIFF_VERSION: 1.41.0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - name: Install oasdiff
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          base="https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/checksums.txt"
+          grep " $archive\$" checksums.txt | sha256sum --check --strict
+          tar -xzf "$archive" oasdiff
+          echo "OASDIFF=$RUNNER_TEMP/oasdiff" >> "$GITHUB_ENV"
+      - name: Run the openapi differ against real oasdiff
+        run: bundle exec ruby -Ilib -Itest test/shipnotes/differs/oasdiff_contract_test.rb
+
   changelog:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -45,7 +68,7 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: ruby/setup-ruby@v1
